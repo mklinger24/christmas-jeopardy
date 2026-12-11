@@ -90,6 +90,14 @@ button:hover{background:#ffffff2e}button:focus-visible,input:focus-visible{outli
 .modal textarea{width:100%;height:46vh;background:#0006;border:1px solid #fff3;border-radius:10px;padding:12px;font:13px/1.45 ui-monospace,monospace;color:var(--snow)}
 .modal label{display:inline-flex;gap:8px;align-items:center;margin-right:18px}
 .modal select,.modal input[type=checkbox]{background:#0006;border:1px solid #fff3;border-radius:8px;padding:6px}
+.sb{flex:1;display:flex;flex-direction:column;align-items:center;gap:2vh;padding:2.5vh 3vw;background:linear-gradient(180deg,var(--tile),#0b4232);border-radius:16px;box-shadow:inset 0 0 0 3px #f4c95d33;overflow:auto}
+.sb h2{margin:0;font-size:clamp(32px,4vw,64px);color:var(--gold);line-height:1}
+.sbl{display:grid;grid-auto-flow:column;gap:8px 28px;width:min(1500px,100%)}
+.sbr{display:flex;align-items:center;gap:14px;background:#0004;border-radius:10px;padding:6px 18px;font-size:clamp(18px,1.8vw,32px);line-height:1.25}
+.sbr .rk{color:var(--mut);min-width:2.2em}.sbr .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sbr b{color:var(--gold)}.sbr b.neg{color:var(--bad)}
+.sbr .dl{font-size:.62em;color:var(--ok);min-width:3.6em;text-align:right}.sbr .dl.zero{color:var(--mut)}
+.sbr.top{background:#f4c95d26;box-shadow:inset 0 0 0 2px #f4c95d66}.sbr.off{opacity:.5}
+.lockmsg{font-size:clamp(24px,2.6vw,44px);color:var(--gold);font-weight:700}
 @media(max-width:800px){.lobby{grid-template-columns:1fr}#host{height:auto;min-height:100vh}.board{min-height:70vh}#qr{width:60vw}}
 </style>
 <div id="host" class="app">
@@ -97,6 +105,7 @@ button:hover{background:#ffffff2e}button:focus-visible,input:focus-visible{outli
     <h1 id="htitle">Christmas Jeopardy</h1>
     <span class="rnd" id="hround"></span>
     <span class="net" id="hnet"><b></b>connecting…</span>
+    <button class="gold" data-act="sb" id="sbbtn">Scoreboard</button>
     <button data-act="scores">Adjust scores</button>
     <button data-act="setup">Clues &amp; settings</button>
     <button data-act="lobby">Join screen</button>
@@ -107,10 +116,9 @@ button:hover{background:#ffffff2e}button:focus-visible,input:focus-visible{outli
 </div>
 <div class="modal" id="setup"><div class="card">
   <h2>Clues &amp; settings</h2>
-  <p>Answer timer and scoring apply right away. The clue list is plain JSON: edit any question, answer, or the <code>alt</code> list of other accepted answers. Each category needs 5 clues.</p>
+  <p>The answer timer applies right away. The clue list is plain JSON: edit any question, answer, or the <code>alt</code> list of other accepted answers. Each category needs 5 clues. <code>practice</code> is the warm-up question on the join screen.</p>
   <div style="margin-bottom:12px">
     <label>Answer timer <select id="secs"><option>20</option><option>30</option><option>45</option><option>60</option><option>90</option></select> seconds</label>
-    <label><input type="checkbox" id="penalty"> Wrong answers lose points</label>
   </div>
   <textarea id="cluejson" spellcheck="false"></textarea>
   <p id="jsonerr" style="color:var(--bad);margin:8px 0"></p>
@@ -146,6 +154,7 @@ button:hover{background:#ffffff2e}button:focus-visible,input:focus-visible{outli
    Each clue: q = the clue shown, a = the answer shown at reveal, alt = other accepted answers. */
 const DEFAULT_GAME = {
   title: "Christmas Jeopardy",
+  practice: { cat: "Practice Question", q: "This reindeer with a glowing red nose guided Santa's sleigh one foggy Christmas Eve", a: "Rudolph", alt: ["rudolf", "rudolph the red nosed reindeer"] },
   rounds: [
     { name: "Round 1", values: [100,200,300,400,500], bonus: 1, cats: [
       { name: "Christmas Movies", clues: [
@@ -287,15 +296,19 @@ function startHost(){
   const fresh = () => ({ code: rid(4), players: {}, round: 0, used: {}, bonus: [], phase: 'lobby', back: null, cur: null,
     answers: {}, marks: {}, wagers: {}, endsAt: 0, last: {}, settings: { secs: 30, penalty: false } });
   let S = ls.get('xj-host', null) || fresh();
-  let peer = null, adjusting = false, autoT = null;
+  let peer = null, adjusting = false, autoT = null, showSB = false;
   const conns = new Map();
   const save = () => ls.set('xj-host', S);
   const R = () => G.rounds[S.round];
   const key = (r, c, i) => `${r}-${c}-${i}`;
+  const PR = () => G.practice || DEFAULT_GAME.practice;
   const isFinal = () => S.phase.startsWith('final') || S.phase === 'end';
-  const curClue = () => isFinal() ? G.final : G.rounds[S.cur.r].cats[S.cur.c].clues[S.cur.i];
-  const isBonus = () => !!S.cur && S.bonus.includes(key(S.cur.r, S.cur.c, S.cur.i));
-  const curValue = () => G.rounds[S.cur.r].values[S.cur.i] * (isBonus() ? 2 : 1);
+  const isPractice = () => !isFinal() && !!(S.cur && S.cur.p);
+  const curClue = () => isFinal() ? G.final : isPractice() ? PR() : G.rounds[S.cur.r].cats[S.cur.c].clues[S.cur.i];
+  const curKey = () => isFinal() ? 'final' : isPractice() ? 'practice' : key(S.cur.r, S.cur.c, S.cur.i);
+  const curCat = () => isFinal() ? G.final.cat : isPractice() ? PR().cat : G.rounds[S.cur.r].cats[S.cur.c].name;
+  const isBonus = () => !!S.cur && !isPractice() && S.bonus.includes(key(S.cur.r, S.cur.c, S.cur.i));
+  const curValue = () => isPractice() ? 0 : G.rounds[S.cur.r].values[S.cur.i] * (isBonus() ? 2 : 1);
   const online = pid => { const c = conns.get(pid); return !!(c && c.open) };
   const ranked = () => Object.entries(S.players).map(([pid, p]) => ({pid, ...p})).sort((a, b) => b.score - a.score);
   const maxWager = p => Math.max(p.score, 500);
@@ -310,20 +323,26 @@ function startHost(){
   function commit(){ save(); render(); broadcast() }
   function startRound(r){ S.round = r; S.bonus = pickBonus(r); S.phase = 'board'; S.last = {}; commit() }
   function openClue(c, i){ S.cur = { r: S.round, c, i }; S.answers = {}; S.marks = {}; S.phase = 'clue'; S.endsAt = Date.now() + S.settings.secs*1000; commit() }
+  // time's up (or host locks): answers freeze, but nothing is shown until the host reveals
   function closeAnswers(){
     clearTimeout(autoT);
     if (S.phase !== 'clue' && S.phase !== 'final-clue') return;
     const clue = curClue(); S.marks = {};
     for (const [pid, t] of Object.entries(S.answers)) S.marks[pid] = matches(t, clue);
-    S.phase = S.phase === 'clue' ? 'reveal' : 'final-reveal'; commit() }
+    S.phase = S.phase === 'clue' ? 'locked' : 'final-locked'; commit() }
+  function revealAnswer(){
+    if (S.phase !== 'locked' && S.phase !== 'final-locked') return;
+    S.phase = S.phase === 'locked' ? 'reveal' : 'final-reveal'; commit() }
+  function openPractice(){ S.cur = { p: true }; S.answers = {}; S.marks = {}; S.phase = 'clue'; S.endsAt = Date.now() + S.settings.secs*1000; commit() }
+  function practiceDone(){ clearTimeout(autoT); S.cur = null; S.answers = {}; S.marks = {}; S.phase = 'lobby'; commit() }
   function scoreClue(){
     const v = curValue(); S.last = {};
     for (const pid of Object.keys(S.players)){
       if (S.answers[pid] == null) continue;
-      const d = S.marks[pid] ? v : (S.settings.penalty ? -v : 0);
+      const d = S.marks[pid] ? v : 0;
       S.players[pid].score += d; S.last[pid] = d }
     S.used[key(S.cur.r, S.cur.c, S.cur.i)] = 1; S.cur = null; S.phase = 'board'; commit() }
-  function skipClue(){ S.used[key(S.cur.r, S.cur.c, S.cur.i)] = 1; S.cur = null; S.last = {}; S.phase = 'board'; commit() }
+  function skipClue(){ if (isPractice()) return practiceDone(); S.used[key(S.cur.r, S.cur.c, S.cur.i)] = 1; S.cur = null; S.last = {}; S.phase = 'board'; commit() }
   function scoreFinal(){
     S.last = {};
     for (const [pid, p] of Object.entries(S.players)){
@@ -372,9 +391,10 @@ function startHost(){
   function view(pid){
     const p = S.players[pid], rk = ranked();
     const v = { t: 'state', phase: S.phase, name: p.name, score: p.score, rank: rk.findIndex(x => x.pid === pid) + 1, count: rk.length, last: S.last[pid] ?? null };
-    if (S.phase === 'clue' || S.phase === 'reveal'){ const c = curClue(); v.clue = { key: key(S.cur.r, S.cur.c, S.cur.i), cat: G.rounds[S.cur.r].cats[S.cur.c].name, val: curValue(), q: c.q, bonus: isBonus() } }
+    if (S.phase === 'clue' || S.phase === 'locked' || S.phase === 'reveal'){ const c = curClue(); v.clue = { key: curKey(), cat: curCat(), val: curValue(), q: c.q, bonus: isBonus(), practice: isPractice() } }
     if (isFinal()){ v.clue = { key: 'final', cat: G.final.cat, val: 0, q: S.phase === 'final-wager' ? '' : G.final.q }; v.wager = S.wagers[pid] ?? null; v.max = maxWager(p) }
     if (S.phase === 'clue' || S.phase === 'final-clue'){ v.left = Math.max(0, S.endsAt - Date.now()); v.mine = S.answers[pid] ?? null }
+    if (S.phase === 'locked' || S.phase === 'final-locked') v.mine = S.answers[pid] ?? null;
     if (S.phase === 'reveal' || S.phase === 'final-reveal'){ v.answer = curClue().a; v.mine = S.answers[pid] ?? null; v.ok = !!S.marks[pid] }
     return v }
   function sendTo(pid){ const c = conns.get(pid); if (c && c.open) try { c.send(view(pid)) } catch(e){} }
@@ -383,16 +403,40 @@ function startHost(){
   // ---- rendering ----
   function render(){
     $('#htitle').textContent = G.title || 'Christmas Jeopardy';
-    $('#hround').textContent = S.phase === 'lobby' ? '' : isFinal() ? 'Final round' : R().name;
+    $('#hround').textContent = isPractice() ? 'Practice question' : S.phase === 'lobby' ? '' : isFinal() ? 'Final round' : R().name;
+    $('#sbbtn').textContent = showSB ? 'Back to the game' : 'Scoreboard';
     const st = $('#stage'), ph = S.phase;
-    if (ph === 'lobby') st.innerHTML = lobbyHTML();
+    if (showSB) st.innerHTML = scoreboardHTML();
+    else if (ph === 'lobby') st.innerHTML = lobbyHTML();
     else if (ph === 'board') st.innerHTML = boardHTML();
     else if (ph === 'clue' || ph === 'final-clue') st.innerHTML = clueHTML();
+    else if (ph === 'locked' || ph === 'final-locked') st.innerHTML = lockedHTML();
     else if (ph === 'reveal' || ph === 'final-reveal') st.innerHTML = revealHTML();
     else if (ph === 'final-wager') st.innerHTML = wagerHTML();
     else if (ph === 'end') st.innerHTML = endHTML();
-    if (ph === 'lobby') drawQR();
+    if (ph === 'lobby' && !showSB) drawQR();
     tick(); renderScores() }
+  function scoreboardHTML(){
+    const r = ranked(); if (!r.length) return `<div class="sb"><h2>Scoreboard</h2><p style="color:var(--mut)">No players yet.</p></div>`;
+    const cols = r.length > 8 ? 2 : 1, rows = Math.ceil(r.length / cols);
+    let rank = 0, prev = null;
+    const rowsH = r.map((p, k) => { if (p.score !== prev){ rank = k + 1; prev = p.score }
+      const d = S.last[p.pid];
+      const dl = d == null ? '<span class="dl"></span>' : `<span class="dl${d ? '' : ' zero'}">${d > 0 ? '+' : ''}${fmt(d)}</span>`;
+      return `<div class="sbr${rank === 1 && p.score > 0 ? ' top' : ''}${online(p.pid) ? '' : ' off'}"><span class="rk">#${rank}</span><span class="nm">${esc(p.name)}</span>${dl}<b class="${p.score < 0 ? 'neg' : ''}">${fmt(p.score)}</b></div>` }).join('');
+    return `<div class="sb"><h2>Scoreboard</h2><div class="sbl" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},auto)">${rowsH}</div>
+      <div class="row"><button class="gold" data-act="sb">Back to the game</button></div></div>` }
+  function metaHTML(){
+    if (isFinal()) return `<span>Final · ${esc(G.final.cat)}</span>`;
+    if (isPractice()) return `<span>${esc(PR().cat)}</span><span>Just for practice · no points</span>`;
+    return `<span>${esc(curCat())}</span><span>$${curValue()}</span>` }
+  function lockedHTML(){
+    const fin = S.phase === 'final-locked', n = Object.keys(S.answers).length, tot = Object.keys(S.players).length;
+    return `<div class="cs"><div class="meta">${metaHTML()}</div>
+      <div class="q">${esc(curClue().q)}</div>
+      <div class="lockmsg">Answers are locked in!</div>
+      <div style="color:var(--mut)">${n} of ${tot} answered</div>${whoHTML()}
+      <div class="row"><button class="pri" data-act="reveal">Reveal the answer</button>${fin ? '' : `<button data-act="skip">${isPractice() ? 'End practice' : 'Skip clue'}</button>`}</div></div>` }
   function lobbyHTML(){
     const chips = ranked().map(p => `<span style="${online(p.pid) ? '' : 'opacity:.45'}">${esc(p.name)}</span>`).join('') || '<span style="opacity:.5">Waiting for players…</span>';
     const fileWarn = location.protocol === 'file:' ? `<p class="warn">This file is open from your computer, so phones can't reach it. Put it online first (any free static host), then open that link on the TV.</p>` : '';
@@ -401,7 +445,7 @@ function startHost(){
       <h2>${esc(G.title || 'Christmas Jeopardy')}</h2>
       <p>Scan the code with your phone camera and type your name. Everyone answers every clue on their phone — no buzzers, no shouting (well, a little shouting).</p>
       ${fileWarn}<div class="chips">${chips}</div>
-      <div class="row" style="justify-content:flex-start">${started ? `<button class="gold" data-act="resume">Back to the game</button>` : `<button class="pri" data-act="start">Start the game</button>`}</div>
+      <div class="row" style="justify-content:flex-start"><button class="gold" data-act="practice">Try a practice question</button>${started ? `<button class="pri" data-act="resume">Back to the game</button>` : `<button class="pri" data-act="start">Start the game</button>`}</div>
     </div><div class="qrbox"><div id="qr"></div><div class="code">${esc(S.code)}</div><div class="url">${esc(joinURL())}</div></div></div>` }
   function drawQR(){ const el = $('#qr'); if (!el || typeof QRCode === 'undefined') return; el.innerHTML = '';
     new QRCode(el, { text: joinURL(), width: 512, height: 512, colorDark: '#0b3b2e', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }) }
@@ -419,11 +463,10 @@ function startHost(){
   function whoHTML(){ return `<div class="who">${ranked().map(p => `<span class="${S.answers[p.pid] != null ? 'in' : ''}">${esc(p.name)}</span>`).join('')}</div>` }
   function clueHTML(){
     const fin = S.phase === 'final-clue', c = curClue(); const n = Object.keys(S.answers).length, tot = Object.keys(S.players).length;
-    const meta = fin ? `<span>Final · ${esc(G.final.cat)}</span>` : `<span>${esc(G.rounds[S.cur.r].cats[S.cur.c].name)}</span><span>$${curValue()}</span>`;
-    return `<div class="cs"><div class="meta">${meta}</div>${!fin && isBonus() ? '<div class="bonus">Christmas Bonus · double points</div>' : ''}
+    return `<div class="cs"><div class="meta">${metaHTML()}</div>${!fin && isBonus() ? '<div class="bonus">Christmas Bonus · double points</div>' : ''}
       <div class="q">${esc(c.q)}</div><div class="timer"><i id="tbar"></i></div>
       <div style="color:var(--mut)">${n} of ${tot} answered · <span id="tleft"></span></div>${whoHTML()}
-      <div class="row"><button class="gold" data-act="close">Lock answers &amp; reveal</button><button data-act="more">+15 seconds</button>${fin ? '' : '<button data-act="skip">Skip clue</button>'}</div></div>` }
+      <div class="row"><button class="gold" data-act="close">Lock answers now</button><button data-act="more">+15 seconds</button>${fin ? '' : `<button data-act="skip">${isPractice() ? 'End practice' : 'Skip clue'}</button>`}</div></div>` }
   function revealHTML(){
     const fin = S.phase === 'final-reveal', c = curClue();
     const rows = ranked().map(p => {
@@ -431,11 +474,14 @@ function startHost(){
       if (a == null) return `<div class="r none"><div class="t"><small>${esc(p.name)}${fin && w != null ? ' · wagered ' + fmt(w) : ''}</small><span>no answer</span></div></div>`;
       const ok = !!S.marks[p.pid];
       return `<div class="r ${ok ? 'ok' : 'no'}"><div class="t"><small>${esc(p.name)}${fin ? ' · wagered ' + fmt(w || 0) : ''}</small><span>${esc(a) || '(blank)'}</span></div><button data-act="mark" data-p="${esc(p.pid)}" aria-label="Toggle correct">${ok ? '✓' : '✗'}</button></div>` }).join('');
-    return `<div class="cs"><div class="meta">${fin ? `<span>Final · ${esc(G.final.cat)}</span>` : `<span>${esc(G.rounds[S.cur.r].cats[S.cur.c].name)}</span><span>$${curValue()}</span>`}</div>
+    const btns = fin ? '<button class="pri" data-act="scorefinal">Score the final</button>'
+      : isPractice() ? '<button class="pri" data-act="practicedone">Done practicing · back to join screen</button>'
+      : '<button class="pri" data-act="score">Award points &amp; back to board</button><button data-act="skip">Skip without scoring</button>';
+    return `<div class="cs"><div class="meta">${metaHTML()}</div>
       <div class="q small">${esc(c.q)}</div><div class="ans">${esc(c.a)}</div>
-      <div style="color:var(--mut);font-size:15px">Tap ✓ / ✗ to fix any marking before scoring.</div>
+      <div style="color:var(--mut);font-size:15px">${isPractice() ? 'Practice only · nobody gets points. ' : 'Right answers get the points, wrong answers get 0. '}Tap ✓ / ✗ to fix any marking first.</div>
       <div class="resp">${rows || '<p style="color:var(--mut)">No players yet.</p>'}</div>
-      <div class="row">${fin ? '<button class="pri" data-act="scorefinal">Score the final</button>' : '<button class="pri" data-act="score">Score it &amp; back to board</button><button data-act="skip">Skip without scoring</button>'}</div></div>` }
+      <div class="row">${btns}</div></div>` }
   function wagerHTML(){
     const n = Object.keys(S.wagers).length, tot = Object.keys(S.players).length;
     return `<div class="cs"><div class="meta"><span>Final round</span></div><div class="q">${esc(G.final.cat)}</div>
@@ -448,6 +494,8 @@ function startHost(){
     return `<div class="cs"><div class="q">Merry Christmas!</div><div class="ans">${r[0] ? esc(r[0].name) + ' wins' : ''}</div><div class="pod">${pod}</div>
       <div class="row"><button data-act="newgame">New game</button></div></div>` }
   function renderScores(){
+    // the strip only appears while adjusting; the Scoreboard button is the room-facing view
+    if (!adjusting){ $('#scores').innerHTML = ''; return }
     $('#scores').innerHTML = ranked().map(p => `<div class="sc${online(p.pid) ? '' : ' off'}"><span>${esc(p.name)}</span><b class="${p.score < 0 ? 'neg' : ''}">${fmt(p.score)}</b>${adjusting ?
       `<button data-act="adj" data-p="${esc(p.pid)}" data-d="-100">−100</button><button data-act="adj" data-p="${esc(p.pid)}" data-d="100">+100</button><button data-act="kick" data-p="${esc(p.pid)}" aria-label="Remove">✕</button>` : ''}</div>`).join('') }
   function tick(){
@@ -467,6 +515,10 @@ function startHost(){
     else if (a === 'lobby'){ if (S.phase !== 'lobby'){ S.back = S.phase; S.phase = 'lobby'; commit() } }
     else if (a === 'tile') openClue(+b.dataset.c, +b.dataset.i);
     else if (a === 'close') closeAnswers();
+    else if (a === 'reveal') revealAnswer();
+    else if (a === 'sb'){ showSB = !showSB; render() }
+    else if (a === 'practice'){ showSB = false; openPractice() }
+    else if (a === 'practicedone') practiceDone();
     else if (a === 'more'){ S.endsAt = Math.max(S.endsAt, Date.now()) + 15000; commit() }
     else if (a === 'skip') skipClue();
     else if (a === 'mark'){ const p = b.dataset.p; S.marks[p] = !S.marks[p]; commit() }
@@ -480,11 +532,11 @@ function startHost(){
     else if (a === 'kick'){ const p = S.players[b.dataset.p]; if (p && confirm('Remove ' + p.name + '?')){ delete S.players[b.dataset.p]; const c = conns.get(b.dataset.p); if (c) try { c.close() } catch(e){} conns.delete(b.dataset.p); commit() } }
     else if (a === 'newgame'){ if (confirm('Start a new game? Scores reset; players stay joined.')){ const keep = S.code, pl = S.players, set = S.settings;
       S = fresh(); S.code = keep; S.settings = set; for (const k in pl) S.players[k] = { name: pl[k].name, score: 0 }; commit() } }
-    else if (a === 'setup'){ $('#cluejson').value = JSON.stringify(G, null, 2); $('#secs').value = String(S.settings.secs); $('#penalty').checked = S.settings.penalty; $('#jsonerr').textContent = ''; $('#setup').style.display = 'flex' }
+    else if (a === 'setup'){ $('#cluejson').value = JSON.stringify(G, null, 2); $('#secs').value = String(S.settings.secs);$('#jsonerr').textContent = ''; $('#setup').style.display = 'flex' }
     else if (a === 'closesetup') $('#setup').style.display = 'none';
     else if (a === 'resetclues'){ $('#cluejson').value = JSON.stringify(DEFAULT_GAME, null, 2) }
     else if (a === 'savesetup'){
-      S.settings.secs = +$('#secs').value || 30; S.settings.penalty = $('#penalty').checked;
+      S.settings.secs = +$('#secs').value || 30; S.settings.penalty = false;
       try { const g = JSON.parse($('#cluejson').value);
         if (!Array.isArray(g.rounds) || !g.rounds.length || !g.final) throw new Error('Needs "rounds" and "final".');
         g.rounds.forEach((r, ri) => { if (!Array.isArray(r.values) || r.values.length !== 5) throw new Error(`Round ${ri+1} needs 5 values.`);
@@ -556,10 +608,14 @@ function startPlayer(){
       $('#af').addEventListener('submit', e => { e.preventDefault(); const t = $('#ai').value.trim(); if (!t) return;
         if (send({ t: 'answer', text: t })){ $('#as').textContent = 'Sending…'; $('#ai').blur() } });
       status(v) }
+    else if (ph === 'locked' || ph === 'final-locked'){
+      main.innerHTML = `<p class="lab">${esc(c.cat)}</p><div class="big">Answers locked</div>
+        <p class="stat">Eyes on the TV — the host will reveal the answer.</p>
+        <div class="pq">${esc(c.q)}</div><p class="stat">${v.mine != null ? 'Your answer: ' + esc(v.mine) : "You didn't answer this one."}</p>` }
     else if (ph === 'reveal' || ph === 'final-reveal'){
       const fin = ph === 'final-reveal';
       const verdict = v.mine == null ? '<div class="big">No answer</div>' : v.ok ? `<div class="big ok">Correct!</div>` : `<div class="big no">Not this time</div>`;
-      const worth = fin ? (v.wager != null ? ` (${v.ok ? '+' : '−'}${fmt(v.wager)} when scored)` : '') : (v.mine != null && v.ok ? ` (+${fmt(c.val)} when scored)` : '');
+      const worth = fin ? (v.wager != null ? ` (${v.ok ? '+' : '−'}${fmt(v.wager)} when scored)` : '') : c.practice ? 'Practice only · no points' : (v.mine != null && v.ok ? ` (+${fmt(c.val)} when scored)` : '');
       main.innerHTML = `<p class="lab">${esc(c.cat)}</p>${verdict}<p class="stat">${esc(worth)}</p>
         <div class="pq"><span class="lab">Answer</span><br>${esc(v.answer)}</div>${v.mine != null ? `<p class="stat">You said: ${esc(v.mine)}</p>` : ''}` }
     else if (ph === 'final-wager'){
@@ -574,7 +630,7 @@ function startPlayer(){
       main.innerHTML = `<h2>Merry Christmas!</h2><div class="big">${fmt(v.score)}</div><p class="stat">Final score · you placed #${v.rank} of ${v.count}${v.last != null ? ` · final clue ${v.last > 0 ? '+' : ''}${fmt(v.last)}` : ''}</p>` } }
   function status(v){
     const as = $('#as'), ws = $('#ws');
-    if (as) as.textContent = v.mine != null ? `Locked in: "${v.mine}" — you can change it until time's up.` : '';
+    if (as) as.textContent = v.mine != null ? `Locked in: "${v.mine}" — you can change it until answers lock.` : '';
     if (ws) ws.textContent = v.wager != null ? `Wager locked: ${fmt(v.wager)}. You can change it until the clue appears.` : '' }
   setInterval(() => { const t = $('#pt'); if (t && st && (st.phase === 'clue' || st.phase === 'final-clue')) t.textContent = '· ' + Math.max(0, Math.ceil((endLocal - Date.now()) / 1000)) + 's' }, 250);
 
