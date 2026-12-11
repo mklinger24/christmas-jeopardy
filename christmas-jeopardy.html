@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christmas Jeopardy</title>
+<meta name="claude:search" content="A Christmas-themed Jeopardy party game. The game board shows on a TV while guests join by scanning a QR code and type their answers on their phones. Includes rounds on Christmas movies, songs, carols, the Bible's Christmas story, traditions and treats, with scoring and a final round.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Libre+Baskerville:wght@400;700&display=swap">
+<style>
+/* VOICE: party night, warm and loud, readable from the couch
+   IDEA: a game-show board dressed as a pine-and-gold Christmas card
+   PICTURE: the board itself, tiles in deep pine with gold values
+   COLOUR and TYPE: pine ground, gold values, cranberry accents; Oswald + Libre Baskerville clues
+   LAYOUT: TV fills the screen edge to edge; phone is one calm column */
+:root{color-scheme:dark;--bg:#062a20;--pine:#0d4434;--tile:#11563f;--tile2:#0b3a2c;--gold:#f4c95d;--red:#c21d3a;--snow:#f7f3ea;--mut:#a9c4b8;--ok:#5fd38d;--bad:#ff7a8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#145a43 0%,var(--bg) 60%) fixed;color:var(--snow);font:17px/1.5 "Oswald",system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 18px;min-height:44px;background:#ffffff1a;letter-spacing:.02em}
+button:hover{background:#ffffff2e}button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pri{background:var(--red);font-weight:700}.pri:hover{background:#d8274a}.gold{background:var(--gold);color:#2a1d00;font-weight:700}.gold:hover{background:#ffd978}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+#snow i{position:absolute;top:-10px;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.5;animation:fall linear infinite}
+@keyframes fall{to{transform:translate3d(30px,110vh,0)}}
+.app{position:relative;z-index:1}
+</style>
+<div id="snow"></div>
+
+<!-- ================= HOST (TV) ================= -->
+<style>
+#host{display:none;flex-direction:column;height:100vh;padding:14px 18px 10px;gap:10px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{margin:0;font-size:clamp(22px,2.4vw,34px);color:var(--gold);letter-spacing:.03em;flex:1}
+.top .rnd{color:var(--mut);font-size:18px}
+.net{font-size:14px;color:var(--mut)}.net b{display:inline-block;width:9px;height:9px;border-radius:50%;background:#888;margin-right:6px}.net.on b{background:var(--ok)}.net.err b{background:var(--bad)}
+.top button{padding:6px 12px;min-height:36px;font-size:15px}
+#stage{flex:1;display:flex;min-height:0}
+.board{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:auto repeat(5,minmax(0,1fr));gap:8px;position:relative}
+.cat{background:var(--tile2);border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 8px;font-weight:700;text-transform:uppercase;font-size:clamp(14px,1.45vw,26px);line-height:1.1;min-height:84px;border-bottom:3px solid var(--gold)}
+.tile{background:linear-gradient(180deg,var(--tile),#0e4a37);border-radius:10px;color:var(--gold);font-weight:700;font-size:clamp(26px,3.6vw,64px);text-shadow:0 3px 0 #0007;box-shadow:inset 0 -6px 0 #0003,0 2px 0 #0004;transition:transform .12s}
+.tile:hover{transform:scale(1.03);background:linear-gradient(180deg,#167053,#11563f)}
+.tile.used{background:#0a2f24;box-shadow:none;color:transparent;pointer-events:none}
+.over{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#062a20d9;border-radius:12px}
+.card{background:var(--pine);border:2px solid var(--gold);border-radius:18px;padding:32px 40px;text-align:center;max-width:720px}
+.card h2{margin:0 0 6px;font-size:clamp(28px,3.2vw,48px);color:var(--gold)}
+.card p{color:var(--mut);margin:0 0 18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+</style>
+<style>
+.cs{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(180deg,var(--tile),#0b4232);border-radius:16px;padding:3vh 5vw;gap:2.2vh;box-shadow:inset 0 0 0 3px #f4c95d33}
+.cs .meta{display:flex;gap:22px;font-size:clamp(18px,1.8vw,30px);color:var(--gold);text-transform:uppercase;letter-spacing:.06em}
+.bonus{background:var(--red);color:#fff;padding:6px 18px;border-radius:999px;font-size:clamp(16px,1.6vw,26px);font-weight:700;animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.06)}}
+.q{font-family:"Libre Baskerville",Georgia,serif;font-weight:700;text-transform:uppercase;font-size:clamp(26px,3.6vw,62px);line-height:1.28;text-shadow:0 3px 0 #0008;max-width:1500px;text-wrap:balance}
+.q.small{font-size:clamp(18px,1.9vw,32px);opacity:.8}
+.ans{font-size:clamp(30px,4vw,68px);color:var(--gold);font-weight:700;line-height:1.1}
+.timer{width:min(900px,90%);height:14px;background:#0005;border-radius:99px;overflow:hidden}.timer i{display:block;height:100%;width:100%;background:var(--gold);border-radius:99px;transition:width .25s linear}
+.who{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:1300px}
+.who span{padding:4px 12px;border-radius:99px;background:#0004;color:var(--mut);font-size:clamp(14px,1.2vw,20px)}.who span.in{background:var(--gold);color:#2a1d00}
+.resp{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;width:min(1400px,100%);max-height:38vh;overflow:auto;text-align:left}
+.r{display:flex;align-items:center;gap:10px;background:#0004;border-radius:10px;padding:6px 8px 6px 14px}
+.r .t{flex:1;line-height:1.2}.r .t small{display:block;color:var(--mut);font-size:14px}.r .t span{font-family:"Libre Baskerville",serif;font-size:17px}
+.r button{min-width:52px;padding:6px 10px;font-weight:700}.r.ok button{background:var(--ok);color:#03210f}.r.no button{background:#ffffff1f;color:var(--bad)}
+.r.none{opacity:.45}
+</style>
+<style>
+.scores{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.sc{flex:none;display:flex;align-items:center;gap:8px;background:#0006;border-radius:10px;padding:6px 12px;font-size:clamp(15px,1.25vw,22px)}
+.sc b{color:var(--gold)}.sc.off{opacity:.45}.sc .neg{color:var(--bad)}
+.sc button{min-height:30px;padding:2px 9px;font-size:14px}
+.lobby{flex:1;display:grid;grid-template-columns:1.2fr 1fr;gap:4vw;align-items:center;padding:2vh 3vw}
+.lobby h2{font-size:clamp(40px,5.6vw,96px);line-height:1;margin:0 0 14px;color:var(--gold)}
+.lobby p{font-size:clamp(17px,1.5vw,24px);color:var(--mut);max-width:40ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 24px;min-height:44px}.chips span{background:var(--tile);padding:6px 14px;border-radius:99px;font-size:20px}
+.qrbox{background:#fff;color:#0b3b2e;border-radius:22px;padding:24px;text-align:center;justify-self:center;box-shadow:0 20px 50px #0008}
+#qr{width:min(30vw,340px);aspect-ratio:1;margin:0 auto}#qr img,#qr canvas{width:100%!important;height:auto!important}
+.code{font-size:clamp(30px,3vw,52px);font-weight:700;letter-spacing:.2em;margin-top:10px}
+.url{font-size:14px;word-break:break-all;color:#36574b;max-width:340px}
+.warn{background:#c21d3a33;border:1px solid var(--red);border-radius:10px;padding:10px 14px;color:var(--snow);font-size:16px;max-width:52ch}
+.pod{display:flex;align-items:flex-end;gap:18px;justify-content:center}.pod div{background:var(--tile);border-radius:12px 12px 0 0;padding:14px 24px;text-align:center;min-width:180px}
+.pod b{display:block;font-size:34px;color:var(--gold)}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:5;padding:20px}
+.modal .card{max-width:960px;width:100%;text-align:left}
+.modal textarea{width:100%;height:46vh;background:#0006;border:1px solid #fff3;border-radius:10px;padding:12px;font:13px/1.45 ui-monospace,monospace;color:var(--snow)}
+.modal label{display:inline-flex;gap:8px;align-items:center;margin-right:18px}
+.modal select,.modal input[type=checkbox]{background:#0006;border:1px solid #fff3;border-radius:8px;padding:6px}
+@media(max-width:800px){.lobby{grid-template-columns:1fr}#host{height:auto;min-height:100vh}.board{min-height:70vh}#qr{width:60vw}}
+</style>
+<div id="host" class="app">
+  <div class="top">
+    <h1 id="htitle">Christmas Jeopardy</h1>
+    <span class="rnd" id="hround"></span>
+    <span class="net" id="hnet"><b></b>connecting…</span>
+    <button data-act="scores">Adjust scores</button>
+    <button data-act="setup">Clues &amp; settings</button>
+    <button data-act="lobby">Join screen</button>
+    <button data-act="newgame">New game</button>
+  </div>
+  <div id="stage"></div>
+  <div class="scores" id="scores"></div>
+</div>
+<div class="modal" id="setup"><div class="card">
+  <h2>Clues &amp; settings</h2>
+  <p>Answer timer and scoring apply right away. The clue list is plain JSON: edit any question, answer, or the <code>alt</code> list of other accepted answers. Each category needs 5 clues.</p>
+  <div style="margin-bottom:12px">
+    <label>Answer timer <select id="secs"><option>20</option><option>30</option><option>45</option><option>60</option><option>90</option></select> seconds</label>
+    <label><input type="checkbox" id="penalty"> Wrong answers lose points</label>
+  </div>
+  <textarea id="cluejson" spellcheck="false"></textarea>
+  <p id="jsonerr" style="color:var(--bad);margin:8px 0"></p>
+  <div class="row" style="justify-content:flex-start"><button class="gold" data-act="savesetup">Save</button><button data-act="resetclues">Restore original clues</button><button data-act="closesetup">Close</button></div>
+</div></div>
+
+<!-- ================= PLAYER (PHONE) ================= -->
+<style>
+#player{display:none;max-width:520px;margin:0 auto;padding:18px 18px 40px;min-height:100vh}
+.pbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:#0005;border-radius:12px;font-size:16px}
+.pbar b{color:var(--gold);font-size:22px}
+.pmain{padding:26px 4px;display:flex;flex-direction:column;gap:16px}
+.pmain h2{margin:0;color:var(--gold);font-size:34px;line-height:1.05}
+.pmain .lab{color:var(--mut);text-transform:uppercase;letter-spacing:.06em;font-size:14px}
+.pq{font-family:"Libre Baskerville",Georgia,serif;font-size:19px;line-height:1.45;background:var(--tile);border-radius:12px;padding:16px}
+.pmain input{width:100%;font-size:20px;padding:14px;border-radius:12px;border:2px solid #fff3;background:#00000055;color:var(--snow)}
+.pmain button{width:100%;font-size:20px;padding:14px}
+.stat{color:var(--mut);font-size:16px;min-height:24px}
+.big{font-size:44px;font-weight:700;line-height:1}.big.ok{color:var(--ok)}.big.no{color:var(--bad)}
+.ptime{font-size:15px;color:var(--gold)}
+</style>
+<div id="player" class="app">
+  <div class="pbar" id="pbar"><span id="pname">Christmas Jeopardy</span><span><span id="prank"></span> <b id="pscore"></b></span></div>
+  <div class="pmain" id="pmain"></div>
+  <p class="stat" id="pnet"></p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+/* ======================= THE CLUES — edit freely =======================
+   values: points per row. bonus: how many hidden "Christmas Bonus" (double) tiles.
+   Each clue: q = the clue shown, a = the answer shown at reveal, alt = other accepted answers. */
+const DEFAULT_GAME = {
+  title: "Christmas Jeopardy",
+  rounds: [
+    { name: "Round 1", values: [100,200,300,400,500], bonus: 1, cats: [
+      { name: "Christmas Movies", clues: [
+        { q: "In \"Home Alone,\" the McCallister family flies off to this city and leaves Kevin behind", a: "Paris", alt: ["paris france"] },
+        { q: "Buddy the Elf leaves the North Pole for this city to find his dad", a: "New York City", alt: ["new york","nyc","manhattan"] },
+        { q: "In \"It's a Wonderful Life,\" every time a bell rings, one of these gets its wings", a: "An angel", alt: ["angel","angels"] },
+        { q: "The one gift Ralphie wants in \"A Christmas Story\"", a: "A Red Ryder BB gun", alt: ["bb gun","red ryder","air rifle","bb rifle"] },
+        { q: "In \"Miracle on 34th Street,\" this organization wins Kris Kringle's case by delivering bags of letters to Santa", a: "The U.S. Post Office", alt: ["post office","postal service","usps","the mail","mailmen"] }
+      ]},
+      { name: "Christmas Songs", clues: [
+        { q: "Frosty the Snowman came to life when the children put this on his head", a: "An old silk hat", alt: ["silk hat","hat","top hat","magic hat"] },
+        { q: "Mariah Carey's 1994 hit says this is all she wants for Christmas", a: "You", alt: ["all i want for christmas is you"] },
+        { q: "Bing Crosby's recording of this Irving Berlin song is often called the best-selling single of all time", a: "White Christmas", alt: [] },
+        { q: "In \"The Twelve Days of Christmas,\" this many lords are a-leaping", a: "Ten", alt: ["10"] },
+        { q: "Written in 1857 and first called \"One Horse Open Sleigh,\" this song never actually mentions Christmas", a: "Jingle Bells", alt: ["one horse open sleigh"] }
+      ]},
+      { name: "Finish the Carol", clues: [
+        { q: "\"Joy to the world, the Lord is come! Let earth receive her ____\"", a: "King", alt: [] },
+        { q: "\"Silent night, holy night, all is calm, all is ____\"", a: "Bright", alt: [] },
+        { q: "\"Hark! the herald angels sing, glory to the ____ King\"", a: "Newborn", alt: ["new born"] },
+        { q: "\"O little town of Bethlehem, how still we see thee ____\"", a: "Lie", alt: [] },
+        { q: "\"God rest ye merry, gentlemen, let nothing you ____\"", a: "Dismay", alt: [] }
+      ]},
+      { name: "The First Christmas", clues: [
+        { q: "The little town where Jesus was born", a: "Bethlehem", alt: [] },
+        { q: "The angel who told Mary she would have a son", a: "Gabriel", alt: [] },
+        { q: "Luke 2 says this Roman emperor's census sent Joseph and Mary to Bethlehem", a: "Caesar Augustus", alt: ["augustus","caesar"] },
+        { q: "The three gifts the wise men brought", a: "Gold, frankincense & myrrh", alt: ["gold frankincense myrrh"] },
+        { q: "This priest, the father of John the Baptist, couldn't speak until his son was named", a: "Zechariah", alt: ["zacharias","zachariah","zachary"] }
+      ]},
+      { name: "Deck the Halls", clues: [
+        { q: "Hang this plant in a doorway and you might get kissed under it", a: "Mistletoe", alt: [] },
+        { q: "This red holiday plant from Mexico is named for Joel Poinsett, the first U.S. ambassador there", a: "Poinsettia", alt: ["poinsettias"] },
+        { q: "This German-born countdown calendar has a little door to open each day before Christmas", a: "An Advent calendar", alt: ["advent calendar","advent"] },
+        { q: "Legend says whoever finds this glass ornament hidden in the tree gets an extra gift", a: "A pickle", alt: ["pickle","christmas pickle"] },
+        { q: "In the UK, Canada and Australia, December 26 is this holiday", a: "Boxing Day", alt: [] }
+      ]},
+      { name: "Santa's Workshop", clues: [
+        { q: "Dasher, Dancer, Prancer, Vixen, Comet, Cupid, Donner and this reindeer", a: "Blitzen", alt: ["donder and blitzen"] },
+        { q: "Clement Clarke Moore's 1823 poem is best known by this opening line", a: "'Twas the Night Before Christmas", alt: ["the night before christmas","a visit from st nicholas"] },
+        { q: "This 4th-century bishop of Myra was the real man behind Santa Claus", a: "Saint Nicholas", alt: ["st nicholas","nicholas","st nick"] },
+        { q: "NORAD's Santa tracker began in 1955 after this store's newspaper ad misprinted a phone number", a: "Sears", alt: ["sears roebuck"] },
+        { q: "This cartoonist's Harper's Weekly drawings in the 1860s gave us the jolly, round Santa we know", a: "Thomas Nast", alt: ["nast"] }
+      ]}
+    ]},
+    { name: "Round 2 — double points", values: [200,400,600,800,1000], bonus: 2, cats: [
+      { name: "Emoji Christmas", clues: [
+        { q: "⛄ 🎩 ✨ 🏃", a: "Frosty the Snowman", alt: ["frosty"] },
+        { q: "🏠 👦 😱 ✈️ 🪤", a: "Home Alone", alt: [] },
+        { q: "🧝 🍝 🍬 🗽", a: "Elf", alt: [] },
+        { q: "💚 😠 🎄 🛷 ❤️", a: "How the Grinch Stole Christmas", alt: ["the grinch","grinch"] },
+        { q: "👴 💰 👻 👻 👻 🦃", a: "A Christmas Carol", alt: ["christmas carol","scrooge"] }
+      ]},
+      { name: "Finish the Carol, Too", clues: [
+        { q: "\"Deck the halls with boughs of ____\"", a: "Holly", alt: [] },
+        { q: "\"Away in a manger, no crib for a ____\"", a: "Bed", alt: [] },
+        { q: "\"O come, all ye faithful, joyful and ____\"", a: "Triumphant", alt: [] },
+        { q: "\"We three kings of Orient are; bearing gifts we traverse ____\"", a: "Afar", alt: [] },
+        { q: "\"O holy night, the stars are brightly ____\"", a: "Shining", alt: [] }
+      ]},
+      { name: "Prophecy & Promise", clues: [
+        { q: "Isaiah's name for the child, meaning \"God with us\"", a: "Immanuel", alt: ["emmanuel"] },
+        { q: "This king ordered the killing of Bethlehem's baby boys", a: "King Herod", alt: ["herod","herod the great"] },
+        { q: "Warned in a dream, Joseph fled with Mary and Jesus to this country", a: "Egypt", alt: [] },
+        { q: "This prophet foretold a ruler would come from Bethlehem, \"small among the clans of Judah\"", a: "Micah", alt: [] },
+        { q: "This righteous man in the temple was promised he wouldn't die before seeing the Messiah", a: "Simeon", alt: [] }
+      ]},
+      { name: "Around the World", clues: [
+        { q: "In this country, a bucket of KFC is a beloved Christmas dinner tradition", a: "Japan", alt: [] },
+        { q: "Italian children wait for this kindly witch to bring gifts on Epiphany", a: "La Befana", alt: ["befana"] },
+        { q: "Prince Albert and Queen Victoria made this German tradition a hit in England", a: "The Christmas tree", alt: ["christmas tree","tree","tannenbaum"] },
+        { q: "\"Joyeux Noël\" means Merry Christmas in this language", a: "French", alt: [] },
+        { q: "Mexico's nine nights of reenacting Mary and Joseph's search for lodging", a: "Las Posadas", alt: ["posadas","posada"] }
+      ]},
+      { name: "Eats & Treats", clues: [
+        { q: "This striped candy is shaped like a shepherd's crook", a: "A candy cane", alt: ["candy cane","candy canes"] },
+        { q: "Creamy holiday drink of milk, sugar and eggs", a: "Eggnog", alt: ["egg nog"] },
+        { q: "This British dessert is set on fire at the table — and despite its other name, has no plums", a: "Christmas pudding", alt: ["plum pudding","figgy pudding","pudding"] },
+        { q: "Powdered-sugar-dusted German fruit bread famous in Dresden", a: "Stollen", alt: [] },
+        { q: "A French bûche de Noël is a cake shaped like this", a: "A log", alt: ["log","yule log"] }
+      ]},
+      { name: "Christmas Movies, Too", clues: [
+        { q: "This green grump lives on Mount Crumpit, just north of Whoville", a: "The Grinch", alt: ["grinch"] },
+        { q: "In \"The Polar Express,\" the boy's first gift of Christmas is one of these from Santa's sleigh", a: "A bell", alt: ["bell","sleigh bell","silver bell"] },
+        { q: "Michael Caine plays Scrooge opposite Kermit and friends in this 1992 film", a: "The Muppet Christmas Carol", alt: ["muppet christmas carol","muppets christmas carol"] },
+        { q: "Bill Murray plays a cranky TV executive visited by three ghosts in this 1988 comedy", a: "Scrooged", alt: [] },
+        { q: "In \"Christmas Vacation,\" Clark Griswold's holiday bonus turns out to be a membership in this", a: "The Jelly of the Month Club", alt: ["jelly of the month club","jelly of the month","jelly club"] }
+      ]}
+    ]}
+  ],
+  final: { cat: "Gospel Writers", q: "His gospel gives the fullest account of Jesus' birth — the census, the manger, and the shepherds in the field", a: "Luke", alt: ["st luke","saint luke","gospel of luke"] }
+};
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch(e){ return d } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)) } catch(e){} },
+  del(k){ try { localStorage.removeItem(k) } catch(e){} }
+};
+const params = new URLSearchParams(location.search);
+const PREFIX = 'xmasjeop-';
+const rid = n => Array.from({length:n}, () => 'BCDFGHJKLMNPQRSTVWXZ'[Math.floor(Math.random()*20)]).join('');
+const fmt = n => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString();
+
+// snow
+(() => { const box = $('#snow'); let h = '';
+  for (let i = 0; i < 36; i++) h += `<i style="left:${Math.random()*100}%;animation-duration:${9+Math.random()*12}s;animation-delay:-${Math.random()*20}s;opacity:${.2+Math.random()*.5};transform:scale(${.5+Math.random()})"></i>`;
+  box.innerHTML = h; })();
+
+// answer checking
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ')
+  .replace(/^\s*(what|who|where|when)\s+(is|are|was|were)\s+/, ' ')
+  .replace(/\b(the|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim();
+function lev(a, b){ const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  let p = Array.from({length:n+1}, (_, j) => j);
+  for (let i = 1; i <= m; i++){ const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j]+1, c[j-1]+1, p[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); p = c }
+  return p[n] }
+function matches(text, clue){
+  const t = norm(text); if (!t) return false;
+  for (const acc of [clue.a, ...(clue.alt || [])]){
+    const n = norm(acc); if (!n) continue;
+    if (t === n) return true;
+    if (n.length >= 4 && (' '+t+' ').includes(' '+n+' ')) return true;
+    if (t.length >= 4 && n.includes(t) && t.length >= n.length * .5) return true;
+    if (n.length >= 4 && lev(t, n) <= Math.floor(n.length / 5)) return true;
+  }
+  return false }
+
+if (params.has('join')) startPlayer(); else startHost();
+
+/* ============================== HOST ============================== */
+function startHost(){
+  $('#host').style.display = 'flex';
+  let G = ls.get('xj-clues', null) || DEFAULT_GAME;
+  const fresh = () => ({ code: rid(4), players: {}, round: 0, used: {}, bonus: [], phase: 'lobby', back: null, cur: null,
+    answers: {}, marks: {}, wagers: {}, endsAt: 0, last: {}, settings: { secs: 30, penalty: false } });
+  let S = ls.get('xj-host', null) || fresh();
+  let peer = null, adjusting = false, autoT = null;
+  const conns = new Map();
+  const save = () => ls.set('xj-host', S);
+  const R = () => G.rounds[S.round];
+  const key = (r, c, i) => `${r}-${c}-${i}`;
+  const isFinal = () => S.phase.startsWith('final') || S.phase === 'end';
+  const curClue = () => isFinal() ? G.final : G.rounds[S.cur.r].cats[S.cur.c].clues[S.cur.i];
+  const isBonus = () => !!S.cur && S.bonus.includes(key(S.cur.r, S.cur.c, S.cur.i));
+  const curValue = () => G.rounds[S.cur.r].values[S.cur.i] * (isBonus() ? 2 : 1);
+  const online = pid => { const c = conns.get(pid); return !!(c && c.open) };
+  const ranked = () => Object.entries(S.players).map(([pid, p]) => ({pid, ...p})).sort((a, b) => b.score - a.score);
+  const maxWager = p => Math.max(p.score, 500);
+  const roundDone = () => R().cats.every((c, ci) => c.clues.every((_, i) => S.used[key(S.round, ci, i)]));
+  const joinURL = () => location.origin + location.pathname + '?join=' + S.code;
+
+  function pickBonus(r){
+    const rd = G.rounds[r], opts = [];
+    rd.cats.forEach((c, ci) => c.clues.forEach((_, i) => { if (i > 0) opts.push(key(r, ci, i)) }));
+    opts.sort(() => Math.random() - .5); return opts.slice(0, rd.bonus || 0) }
+
+  function commit(){ save(); render(); broadcast() }
+  function startRound(r){ S.round = r; S.bonus = pickBonus(r); S.phase = 'board'; S.last = {}; commit() }
+  function openClue(c, i){ S.cur = { r: S.round, c, i }; S.answers = {}; S.marks = {}; S.phase = 'clue'; S.endsAt = Date.now() + S.settings.secs*1000; commit() }
+  function closeAnswers(){
+    clearTimeout(autoT);
+    if (S.phase !== 'clue' && S.phase !== 'final-clue') return;
+    const clue = curClue(); S.marks = {};
+    for (const [pid, t] of Object.entries(S.answers)) S.marks[pid] = matches(t, clue);
+    S.phase = S.phase === 'clue' ? 'reveal' : 'final-reveal'; commit() }
+  function scoreClue(){
+    const v = curValue(); S.last = {};
+    for (const pid of Object.keys(S.players)){
+      if (S.answers[pid] == null) continue;
+      const d = S.marks[pid] ? v : (S.settings.penalty ? -v : 0);
+      S.players[pid].score += d; S.last[pid] = d }
+    S.used[key(S.cur.r, S.cur.c, S.cur.i)] = 1; S.cur = null; S.phase = 'board'; commit() }
+  function skipClue(){ S.used[key(S.cur.r, S.cur.c, S.cur.i)] = 1; S.cur = null; S.last = {}; S.phase = 'board'; commit() }
+  function scoreFinal(){
+    S.last = {};
+    for (const [pid, p] of Object.entries(S.players)){
+      if (S.wagers[pid] == null) continue;
+      const d = S.marks[pid] ? S.wagers[pid] : -S.wagers[pid];
+      p.score += d; S.last[pid] = d }
+    S.phase = 'end'; commit() }
+  function checkAll(){
+    const on = Object.keys(S.players).filter(online);
+    if (on.length && on.every(pid => S.answers[pid] != null)){ clearTimeout(autoT); autoT = setTimeout(closeAnswers, 900) } }
+
+  // ---- networking ----
+  function setNet(cls, txt){ const n = $('#hnet'); n.className = 'net ' + cls; n.innerHTML = '<b></b>' + esc(txt) }
+  function startPeer(){
+    if (typeof Peer === 'undefined'){ setNet('err', 'phone link unavailable (offline?)'); return }
+    try { peer && peer.destroy() } catch(e){}
+    peer = new Peer(PREFIX + S.code, { debug: 0 });
+    peer.on('open', () => setNet('on', 'phones can join · code ' + S.code));
+    peer.on('disconnected', () => { setNet('err', 'reconnecting…'); try { peer.reconnect() } catch(e){} });
+    peer.on('error', e => {
+      if (e.type === 'unavailable-id'){ setNet('err', 'waiting for code ' + S.code + '…'); setTimeout(startPeer, 4000) }
+      else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error'){ setNet('err', 'connection trouble, retrying…'); setTimeout(startPeer, 5000) }
+    });
+    peer.on('connection', conn => {
+      conn.on('data', d => onMsg(conn, d));
+      conn.on('close', () => { if (conns.get(conn.pid) === conn){ conns.delete(conn.pid); renderScores(); if (S.phase === 'lobby') render() } });
+    });
+  }
+  function onMsg(conn, d){
+    if (!d || typeof d !== 'object') return;
+    const pid = String(d.pid || '').slice(0, 40); if (!pid) return;
+    if (d.t === 'hello'){
+      const name = String(d.name || '').trim().slice(0, 20) || 'Player';
+      let p = S.players[pid];
+      if (!p){ if (Object.keys(S.players).length >= 60) return; p = S.players[pid] = { name, score: 0 } } else p.name = name;
+      const old = conns.get(pid); if (old && old !== conn) try { old.close() } catch(e){}
+      conn.pid = pid; conns.set(pid, conn); save(); render(); sendTo(pid); return }
+    if (!S.players[pid] || conns.get(pid) !== conn) return;
+    if (d.t === 'answer' && (S.phase === 'clue' || S.phase === 'final-clue')){
+      if (S.phase === 'final-clue' && S.wagers[pid] == null) S.wagers[pid] = 0;
+      S.answers[pid] = String(d.text || '').trim().slice(0, 80); save(); render(); sendTo(pid); checkAll() }
+    if (d.t === 'wager' && S.phase === 'final-wager'){
+      const p = S.players[pid]; let w = Math.round(Number(d.amount) || 0);
+      S.wagers[pid] = Math.max(0, Math.min(w, maxWager(p))); save(); render(); sendTo(pid) }
+  }
+  function view(pid){
+    const p = S.players[pid], rk = ranked();
+    const v = { t: 'state', phase: S.phase, name: p.name, score: p.score, rank: rk.findIndex(x => x.pid === pid) + 1, count: rk.length, last: S.last[pid] ?? null };
+    if (S.phase === 'clue' || S.phase === 'reveal'){ const c = curClue(); v.clue = { key: key(S.cur.r, S.cur.c, S.cur.i), cat: G.rounds[S.cur.r].cats[S.cur.c].name, val: curValue(), q: c.q, bonus: isBonus() } }
+    if (isFinal()){ v.clue = { key: 'final', cat: G.final.cat, val: 0, q: S.phase === 'final-wager' ? '' : G.final.q }; v.wager = S.wagers[pid] ?? null; v.max = maxWager(p) }
+    if (S.phase === 'clue' || S.phase === 'final-clue'){ v.left = Math.max(0, S.endsAt - Date.now()); v.mine = S.answers[pid] ?? null }
+    if (S.phase === 'reveal' || S.phase === 'final-reveal'){ v.answer = curClue().a; v.mine = S.answers[pid] ?? null; v.ok = !!S.marks[pid] }
+    return v }
+  function sendTo(pid){ const c = conns.get(pid); if (c && c.open) try { c.send(view(pid)) } catch(e){} }
+  function broadcast(){ for (const pid of conns.keys()) if (S.players[pid]) sendTo(pid) }
+
+  // ---- rendering ----
+  function render(){
+    $('#htitle').textContent = G.title || 'Christmas Jeopardy';
+    $('#hround').textContent = S.phase === 'lobby' ? '' : isFinal() ? 'Final round' : R().name;
+    const st = $('#stage'), ph = S.phase;
+    if (ph === 'lobby') st.innerHTML = lobbyHTML();
+    else if (ph === 'board') st.innerHTML = boardHTML();
+    else if (ph === 'clue' || ph === 'final-clue') st.innerHTML = clueHTML();
+    else if (ph === 'reveal' || ph === 'final-reveal') st.innerHTML = revealHTML();
+    else if (ph === 'final-wager') st.innerHTML = wagerHTML();
+    else if (ph === 'end') st.innerHTML = endHTML();
+    if (ph === 'lobby') drawQR();
+    tick(); renderScores() }
+  function lobbyHTML(){
+    const chips = ranked().map(p => `<span style="${online(p.pid) ? '' : 'opacity:.45'}">${esc(p.name)}</span>`).join('') || '<span style="opacity:.5">Waiting for players…</span>';
+    const fileWarn = location.protocol === 'file:' ? `<p class="warn">This file is open from your computer, so phones can't reach it. Put it online first (any free static host), then open that link on the TV.</p>` : '';
+    const started = Object.keys(S.used).length || S.round > 0 || S.back;
+    return `<div class="lobby"><div>
+      <h2>${esc(G.title || 'Christmas Jeopardy')}</h2>
+      <p>Scan the code with your phone camera and type your name. Everyone answers every clue on their phone — no buzzers, no shouting (well, a little shouting).</p>
+      ${fileWarn}<div class="chips">${chips}</div>
+      <div class="row" style="justify-content:flex-start">${started ? `<button class="gold" data-act="resume">Back to the game</button>` : `<button class="pri" data-act="start">Start the game</button>`}</div>
+    </div><div class="qrbox"><div id="qr"></div><div class="code">${esc(S.code)}</div><div class="url">${esc(joinURL())}</div></div></div>` }
+  function drawQR(){ const el = $('#qr'); if (!el || typeof QRCode === 'undefined') return; el.innerHTML = '';
+    new QRCode(el, { text: joinURL(), width: 512, height: 512, colorDark: '#0b3b2e', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }) }
+  function boardHTML(){
+    const rd = R(); let h = rd.cats.map(c => `<div class="cat">${esc(c.name)}</div>`).join('');
+    for (let i = 0; i < 5; i++) rd.cats.forEach((c, ci) => {
+      const used = S.used[key(S.round, ci, i)];
+      h += `<button class="tile${used ? ' used' : ''}" data-act="tile" data-c="${ci}" data-i="${i}" aria-label="${esc(c.name)} for ${rd.values[i]}">${used ? '' : '$' + rd.values[i]}</button>` });
+    if (roundDone()){
+      const next = S.round + 1 < G.rounds.length;
+      h += `<div class="over"><div class="card"><h2>${esc(rd.name)} is done!</h2><p>${esc(leaderLine())}</p>
+        <div class="row">${next ? `<button class="pri" data-act="next">Start ${esc(G.rounds[S.round+1].name)}</button>` : ''}<button class="gold" data-act="final">Go to the final round</button></div></div></div>` }
+    return `<div class="board">${h}</div>` }
+  function leaderLine(){ const r = ranked(); return r.length ? `${r[0].name} leads with ${fmt(r[0].score)}.` : 'No players joined yet.' }
+  function whoHTML(){ return `<div class="who">${ranked().map(p => `<span class="${S.answers[p.pid] != null ? 'in' : ''}">${esc(p.name)}</span>`).join('')}</div>` }
+  function clueHTML(){
+    const fin = S.phase === 'final-clue', c = curClue(); const n = Object.keys(S.answers).length, tot = Object.keys(S.players).length;
+    const meta = fin ? `<span>Final · ${esc(G.final.cat)}</span>` : `<span>${esc(G.rounds[S.cur.r].cats[S.cur.c].name)}</span><span>$${curValue()}</span>`;
+    return `<div class="cs"><div class="meta">${meta}</div>${!fin && isBonus() ? '<div class="bonus">Christmas Bonus · double points</div>' : ''}
+      <div class="q">${esc(c.q)}</div><div class="timer"><i id="tbar"></i></div>
+      <div style="color:var(--mut)">${n} of ${tot} answered · <span id="tleft"></span></div>${whoHTML()}
+      <div class="row"><button class="gold" data-act="close">Lock answers &amp; reveal</button><button data-act="more">+15 seconds</button>${fin ? '' : '<button data-act="skip">Skip clue</button>'}</div></div>` }
+  function revealHTML(){
+    const fin = S.phase === 'final-reveal', c = curClue();
+    const rows = ranked().map(p => {
+      const a = S.answers[p.pid], w = fin ? S.wagers[p.pid] : null;
+      if (a == null) return `<div class="r none"><div class="t"><small>${esc(p.name)}${fin && w != null ? ' · wagered ' + fmt(w) : ''}</small><span>no answer</span></div></div>`;
+      const ok = !!S.marks[p.pid];
+      return `<div class="r ${ok ? 'ok' : 'no'}"><div class="t"><small>${esc(p.name)}${fin ? ' · wagered ' + fmt(w || 0) : ''}</small><span>${esc(a) || '(blank)'}</span></div><button data-act="mark" data-p="${esc(p.pid)}" aria-label="Toggle correct">${ok ? '✓' : '✗'}</button></div>` }).join('');
+    return `<div class="cs"><div class="meta">${fin ? `<span>Final · ${esc(G.final.cat)}</span>` : `<span>${esc(G.rounds[S.cur.r].cats[S.cur.c].name)}</span><span>$${curValue()}</span>`}</div>
+      <div class="q small">${esc(c.q)}</div><div class="ans">${esc(c.a)}</div>
+      <div style="color:var(--mut);font-size:15px">Tap ✓ / ✗ to fix any marking before scoring.</div>
+      <div class="resp">${rows || '<p style="color:var(--mut)">No players yet.</p>'}</div>
+      <div class="row">${fin ? '<button class="pri" data-act="scorefinal">Score the final</button>' : '<button class="pri" data-act="score">Score it &amp; back to board</button><button data-act="skip">Skip without scoring</button>'}</div></div>` }
+  function wagerHTML(){
+    const n = Object.keys(S.wagers).length, tot = Object.keys(S.players).length;
+    return `<div class="cs"><div class="meta"><span>Final round</span></div><div class="q">${esc(G.final.cat)}</div>
+      <p style="font-size:clamp(18px,1.8vw,28px);color:var(--mut);margin:0">Make your wager on your phone — up to your score (or 500 if you're lower).</p>
+      <div style="color:var(--mut)">${n} of ${tot} wagered</div><div class="who">${ranked().map(p => `<span class="${S.wagers[p.pid] != null ? 'in' : ''}">${esc(p.name)}</span>`).join('')}</div>
+      <div class="row"><button class="gold" data-act="finalclue">Show the final clue</button></div></div>` }
+  function endHTML(){
+    const r = ranked(), top = [r[1], r[0], r[2]];
+    const pod = top.map((p, k) => p ? `<div style="padding-top:${[50, 90, 30][k]}px">${esc(p.name)}<b>${fmt(p.score)}</b></div>` : '').join('');
+    return `<div class="cs"><div class="q">Merry Christmas!</div><div class="ans">${r[0] ? esc(r[0].name) + ' wins' : ''}</div><div class="pod">${pod}</div>
+      <div class="row"><button data-act="newgame">New game</button></div></div>` }
+  function renderScores(){
+    $('#scores').innerHTML = ranked().map(p => `<div class="sc${online(p.pid) ? '' : ' off'}"><span>${esc(p.name)}</span><b class="${p.score < 0 ? 'neg' : ''}">${fmt(p.score)}</b>${adjusting ?
+      `<button data-act="adj" data-p="${esc(p.pid)}" data-d="-100">−100</button><button data-act="adj" data-p="${esc(p.pid)}" data-d="100">+100</button><button data-act="kick" data-p="${esc(p.pid)}" aria-label="Remove">✕</button>` : ''}</div>`).join('') }
+  function tick(){
+    if (S.phase !== 'clue' && S.phase !== 'final-clue') return;
+    const left = Math.max(0, S.endsAt - Date.now()), tot = (S.phase === 'final-clue' ? 60 : S.settings.secs) * 1000;
+    const b = $('#tbar'), t = $('#tleft');
+    if (b) b.style.width = Math.min(100, left / tot * 100) + '%';
+    if (t) t.textContent = Math.ceil(left / 1000) + 's left';
+    if (left <= 0) closeAnswers() }
+  setInterval(tick, 250);
+
+  // ---- controls ----
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
+    if (a === 'start'){ if (!Object.keys(S.players).length && !confirm('No phones have joined yet. Start anyway?')) return; startRound(0) }
+    else if (a === 'resume'){ S.phase = S.back || 'board'; S.back = null; commit() }
+    else if (a === 'lobby'){ if (S.phase !== 'lobby'){ S.back = S.phase; S.phase = 'lobby'; commit() } }
+    else if (a === 'tile') openClue(+b.dataset.c, +b.dataset.i);
+    else if (a === 'close') closeAnswers();
+    else if (a === 'more'){ S.endsAt = Math.max(S.endsAt, Date.now()) + 15000; commit() }
+    else if (a === 'skip') skipClue();
+    else if (a === 'mark'){ const p = b.dataset.p; S.marks[p] = !S.marks[p]; commit() }
+    else if (a === 'score') scoreClue();
+    else if (a === 'next') startRound(S.round + 1);
+    else if (a === 'final'){ S.phase = 'final-wager'; S.wagers = {}; S.answers = {}; S.marks = {}; S.last = {}; commit() }
+    else if (a === 'finalclue'){ S.phase = 'final-clue'; S.endsAt = Date.now() + 60000; S.answers = {}; commit() }
+    else if (a === 'scorefinal') scoreFinal();
+    else if (a === 'scores'){ adjusting = !adjusting; renderScores() }
+    else if (a === 'adj'){ const p = S.players[b.dataset.p]; if (p){ p.score += +b.dataset.d; commit() } }
+    else if (a === 'kick'){ const p = S.players[b.dataset.p]; if (p && confirm('Remove ' + p.name + '?')){ delete S.players[b.dataset.p]; const c = conns.get(b.dataset.p); if (c) try { c.close() } catch(e){} conns.delete(b.dataset.p); commit() } }
+    else if (a === 'newgame'){ if (confirm('Start a new game? Scores reset; players stay joined.')){ const keep = S.code, pl = S.players, set = S.settings;
+      S = fresh(); S.code = keep; S.settings = set; for (const k in pl) S.players[k] = { name: pl[k].name, score: 0 }; commit() } }
+    else if (a === 'setup'){ $('#cluejson').value = JSON.stringify(G, null, 2); $('#secs').value = String(S.settings.secs); $('#penalty').checked = S.settings.penalty; $('#jsonerr').textContent = ''; $('#setup').style.display = 'flex' }
+    else if (a === 'closesetup') $('#setup').style.display = 'none';
+    else if (a === 'resetclues'){ $('#cluejson').value = JSON.stringify(DEFAULT_GAME, null, 2) }
+    else if (a === 'savesetup'){
+      S.settings.secs = +$('#secs').value || 30; S.settings.penalty = $('#penalty').checked;
+      try { const g = JSON.parse($('#cluejson').value);
+        if (!Array.isArray(g.rounds) || !g.rounds.length || !g.final) throw new Error('Needs "rounds" and "final".');
+        g.rounds.forEach((r, ri) => { if (!Array.isArray(r.values) || r.values.length !== 5) throw new Error(`Round ${ri+1} needs 5 values.`);
+          (r.cats || []).forEach(c => { if (!c.clues || c.clues.length !== 5) throw new Error(`"${c.name}" needs exactly 5 clues.`) }) });
+        G = g; ls.set('xj-clues', g); $('#setup').style.display = 'none'; commit()
+      } catch(err){ $('#jsonerr').textContent = 'Not saved: ' + err.message } }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#setup').style.display = 'none' });
+  if (S.round >= G.rounds.length) S.round = 0;
+  render(); startPeer();
+  window.addEventListener('load', () => { if (S.phase === 'lobby') drawQR() });
+}
+
+/* ============================== PLAYER ============================== */
+function startPlayer(){
+  $('#player').style.display = 'block';
+  const P = { pid: ls.get('xj-pid', null) || 'p' + rid(10), name: ls.get('xj-name', ''), code: (params.get('join') || '').toUpperCase().replace(/[^A-Z]/g, '') };
+  ls.set('xj-pid', P.pid);
+  let peer = null, conn = null, st = null, lastKey = '', retryT = null, endLocal = 0;
+  const main = $('#pmain'), net = t => { $('#pnet').textContent = t };
+
+  function joinForm(msg){
+    lastKey = 'join';
+    main.innerHTML = `<h2>Join the game</h2><p class="lab">Christmas Jeopardy</p>
+      <form id="jf" style="display:flex;flex-direction:column;gap:12px">
+        <input id="jn" maxlength="20" placeholder="Your name" autocomplete="nickname" value="${esc(P.name)}">
+        <input id="jc" maxlength="6" placeholder="Game code" autocapitalize="characters" value="${esc(P.code)}">
+        <button class="pri" type="submit">Join</button></form><p class="stat">${esc(msg || '')}</p>`;
+    $('#jf').addEventListener('submit', e => { e.preventDefault();
+      const n = $('#jn').value.trim(), c = $('#jc').value.toUpperCase().replace(/[^A-Z]/g, '');
+      if (!n || !c){ main.querySelector('.stat').textContent = 'Enter your name and the code on the TV.'; return }
+      P.name = n.slice(0, 20); P.code = c; ls.set('xj-name', P.name);
+      try { history.replaceState(null, '', '?join=' + c) } catch(err){}
+      main.innerHTML = '<h2>Connecting…</h2><p class="stat">Finding the game on the TV.</p>'; connect() }) }
+
+  function connect(){
+    clearTimeout(retryT);
+    if (typeof Peer === 'undefined'){ net('Could not load the connection library. Check your internet and reload.'); return }
+    try { peer && peer.destroy() } catch(e){}
+    peer = new Peer({ debug: 0 });
+    peer.on('open', () => {
+      conn = peer.connect(PREFIX + P.code, { reliable: true });
+      conn.on('open', () => { net('Connected'); conn.send({ t: 'hello', pid: P.pid, name: P.name }) });
+      conn.on('data', onState);
+      conn.on('close', () => { net('Lost connection — reconnecting…'); retry() });
+      conn.on('error', retry) });
+    peer.on('error', e => { net(e.type === 'peer-unavailable' ? `Can't find game ${P.code} yet — retrying…` : 'Connection trouble — retrying…'); retry() }) }
+  function retry(){ clearTimeout(retryT); retryT = setTimeout(connect, 3000) }
+  function send(m){ if (conn && conn.open){ conn.send({ ...m, pid: P.pid }); return true } net('Not connected — reconnecting…'); return false }
+
+  function onState(v){
+    if (!v || v.t !== 'state') return; st = v;
+    $('#pname').textContent = v.name; $('#pscore').textContent = fmt(v.score); $('#prank').textContent = v.count ? `#${v.rank} of ${v.count} ·` : '';
+    if (v.left != null) endLocal = Date.now() + v.left;
+    const reveal = v.phase === 'reveal' || v.phase === 'final-reveal' || v.phase === 'end';
+    const k = v.phase + '|' + (v.clue ? v.clue.key : '') + (reveal ? '|' + v.ok + v.mine + v.score : '') + (v.phase === 'board' || v.phase === 'lobby' ? '|' + v.last + v.score : '');
+    if (k !== lastKey){ lastKey = k; draw(v) } else status(v) }
+  function draw(v){
+    const c = v.clue, ph = v.phase;
+    if (ph === 'lobby' || ph === 'board'){
+      const l = v.last;
+      main.innerHTML = `<h2>You're in, ${esc(v.name)}!</h2><p class="lab">Eyes on the TV</p>
+        ${l != null ? `<div class="big ${l > 0 ? 'ok' : l < 0 ? 'no' : ''}">${l > 0 ? '+' : ''}${fmt(l)}</div><p class="stat">on the last clue</p>` : '<p class="stat">The next clue will pop up here.</p>'}` }
+    else if (ph === 'clue' || ph === 'final-clue'){
+      main.innerHTML = `<p class="lab">${esc(c.cat)}${c.val ? ' · $' + c.val : ''} <span class="ptime" id="pt"></span></p>${c.bonus ? '<div class="bonus" style="align-self:flex-start">Christmas Bonus · double points</div>' : ''}
+        <div class="pq">${esc(c.q)}</div>
+        <form id="af" style="display:flex;flex-direction:column;gap:12px"><input id="ai" maxlength="80" placeholder="Your answer" autocomplete="off" autocorrect="off" value="${esc(v.mine || '')}">
+        <button class="pri" type="submit">Lock it in</button></form><p class="stat" id="as"></p>`;
+      $('#af').addEventListener('submit', e => { e.preventDefault(); const t = $('#ai').value.trim(); if (!t) return;
+        if (send({ t: 'answer', text: t })){ $('#as').textContent = 'Sending…'; $('#ai').blur() } });
+      status(v) }
+    else if (ph === 'reveal' || ph === 'final-reveal'){
+      const fin = ph === 'final-reveal';
+      const verdict = v.mine == null ? '<div class="big">No answer</div>' : v.ok ? `<div class="big ok">Correct!</div>` : `<div class="big no">Not this time</div>`;
+      const worth = fin ? (v.wager != null ? ` (${v.ok ? '+' : '−'}${fmt(v.wager)} when scored)` : '') : (v.mine != null && v.ok ? ` (+${fmt(c.val)} when scored)` : '');
+      main.innerHTML = `<p class="lab">${esc(c.cat)}</p>${verdict}<p class="stat">${esc(worth)}</p>
+        <div class="pq"><span class="lab">Answer</span><br>${esc(v.answer)}</div>${v.mine != null ? `<p class="stat">You said: ${esc(v.mine)}</p>` : ''}` }
+    else if (ph === 'final-wager'){
+      main.innerHTML = `<h2>Final round</h2><p class="lab">Category</p><div class="pq">${esc(c.cat)}</div>
+        <p class="stat">You have ${fmt(v.score)}. Wager anywhere from 0 to ${fmt(v.max)}.</p>
+        <form id="wf" style="display:flex;flex-direction:column;gap:12px"><input id="wi" type="number" inputmode="numeric" min="0" max="${v.max}" step="100" placeholder="Your wager" value="${v.wager ?? ''}">
+        <button class="gold" type="submit">Lock in wager</button></form><p class="stat" id="ws"></p>`;
+      $('#wf').addEventListener('submit', e => { e.preventDefault(); const w = Math.round(Number($('#wi').value)); if (!(w >= 0)) return;
+        if (send({ t: 'wager', amount: w })){ $('#ws').textContent = 'Sending…'; $('#wi').blur() } });
+      status(v) }
+    else if (ph === 'end'){
+      main.innerHTML = `<h2>Merry Christmas!</h2><div class="big">${fmt(v.score)}</div><p class="stat">Final score · you placed #${v.rank} of ${v.count}${v.last != null ? ` · final clue ${v.last > 0 ? '+' : ''}${fmt(v.last)}` : ''}</p>` } }
+  function status(v){
+    const as = $('#as'), ws = $('#ws');
+    if (as) as.textContent = v.mine != null ? `Locked in: "${v.mine}" — you can change it until time's up.` : '';
+    if (ws) ws.textContent = v.wager != null ? `Wager locked: ${fmt(v.wager)}. You can change it until the clue appears.` : '' }
+  setInterval(() => { const t = $('#pt'); if (t && st && (st.phase === 'clue' || st.phase === 'final-clue')) t.textContent = '· ' + Math.max(0, Math.ceil((endLocal - Date.now()) / 1000)) + 's' }, 250);
+
+  if (P.name && P.code){ main.innerHTML = '<h2>Connecting…</h2><p class="stat">Finding the game on the TV.</p>'; connect() } else joinForm() }
+}
+</script>
+</body>
+</html>
