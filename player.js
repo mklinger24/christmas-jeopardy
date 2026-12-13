@@ -3,6 +3,20 @@ function startPlayer(){
   $('#player').style.display = 'block';
   const P = { pid: ls.get('xj-pid', null) || 'p' + rid(10), name: ls.get('xj-name', ''), code: (params.get('join') || '').toUpperCase().replace(/[^A-Z]/g, '') };
   ls.set('xj-pid', P.pid);
+  // "Wrong answer!" pop-up shown when the host reveals and this player missed it
+  const WRONG_IMG = 'wrong.jpg';
+  try { (new Image()).src = WRONG_IMG } catch(e){}   // load it early so it appears instantly
+  let popKey = '', popT = null;
+  function hidePop(){ clearTimeout(popT); const e = $('#wrongpop'); if (e) e.remove() }
+  function wrongPop(v){
+    if (!(v.mine != null && !v.ok)) return hidePop();
+    const k = v.phase + '|' + (v.clue ? v.clue.key : ''); if (popKey === k) return; popKey = k;
+    hidePop();
+    const el = document.createElement('div'); el.id = 'wrongpop'; el.setAttribute('role', 'alert');
+    el.innerHTML = `<img src="${WRONG_IMG}" alt="Wrong answer!"><p>Tap anywhere to close</p>`;
+    el.addEventListener('click', hidePop); document.body.appendChild(el);
+    try { navigator.vibrate && navigator.vibrate([120, 60, 120]) } catch(e){}
+    popT = setTimeout(hidePop, 6000) }
   let peer = null, conn = null, st = null, lastKey = '', retryT = null, slowT = null, stallT = null, endLocal = 0, kicked = false;
   const main = $('#pmain'), net = t => { $('#pnet').textContent = t };
 
@@ -55,6 +69,7 @@ function startPlayer(){
     if (k !== lastKey){ lastKey = k; draw(v) } else status(v) }
   function draw(v){
     const c = v.clue, ph = v.phase;
+    if (ph !== 'reveal' && ph !== 'final-reveal') hidePop();
     if (ph === 'welcome'){
       main.innerHTML = `<h2>Welcome, ${esc(v.name)}!</h2><p class="lab">The rules are on the TV</p>
         <div class="pq">When a clue appears, type your answer here and tap <b>Lock it in</b>. Right answers win the points; wrong answers get 0. Answers are revealed on the TV.</div>
@@ -80,7 +95,8 @@ function startPlayer(){
       const verdict = v.mine == null ? '<div class="big">No answer</div>' : v.ok ? `<div class="big ok">Correct!</div>` : `<div class="big no">Not this time</div>`;
       const worth = fin ? (v.wager != null ? ` (${v.ok ? '+' : '−'}${fmt(v.wager)} when scored)` : '') : c.practice ? 'Practice only · no points' : (v.mine != null && v.ok ? ` (+${fmt(c.val)} when scored)` : '');
       main.innerHTML = `<p class="lab">${esc(c.cat)}</p>${verdict}<p class="stat">${esc(worth)}</p>
-        <div class="pq"><span class="lab">Answer</span><br>${esc(v.answer)}</div>${v.mine != null ? `<p class="stat">You said: ${esc(v.mine)}</p>` : ''}` }
+        <div class="pq"><span class="lab">Answer</span><br>${esc(v.answer)}</div>${v.mine != null ? `<p class="stat">You said: ${esc(v.mine)}</p>` : ''}`;
+      wrongPop(v) }
     else if (ph === 'final-wager'){
       main.innerHTML = `<h2>Final round</h2><p class="lab">Category</p><div class="pq">${esc(c.cat)}</div>
         <p class="stat">You have ${fmt(v.score)}. Wager anywhere from 0 to ${fmt(v.max)}.</p>
