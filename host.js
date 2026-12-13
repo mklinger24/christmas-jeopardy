@@ -172,7 +172,7 @@ function startHost(){
     const chips = ranked().map(p => `<span style="${online(p.pid) ? '' : 'opacity:.45'}">${esc(p.name)}</span>`).join('') || '<span style="opacity:.5">Waiting for players…</span>';
     const fileWarn = location.protocol === 'file:' ? `<p class="warn">This file is open from your computer, so phones can't reach it. Put it online first (any free static host), then open that link on the TV.</p>` : '';
     const started = Object.keys(S.used).length || S.round > 0 || S.back;
-    return `<div class="lobby"><div>
+    return `<div class="lobby"><img class="lobpic" src="hosts.jpg" alt="Your hosts for Christmas Jeopardy, dressed as Santa and an elf, holding microphones"><div>
       <h2>${esc(G.title || 'Christmas Jeopardy')}</h2>
       <p>Scan the code with your phone camera and type your name. Everyone answers every clue on their phone — no buzzers, no shouting (well, a little shouting).</p>
       ${fileWarn}<div class="chips">${chips}</div>
