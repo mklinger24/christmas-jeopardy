@@ -4,7 +4,7 @@ function startPlayer(){
   const P = { pid: ls.get('xj-pid', null) || 'p' + rid(10), name: ls.get('xj-name', ''), code: (params.get('join') || '').toUpperCase().replace(/[^A-Z]/g, '') };
   ls.set('xj-pid', P.pid);
   // "Correct answer!" / "Wrong answer!" pop-up shown when the host reveals the answer
-  const POP_IMG = { right: 'correct.jpg', wrong: 'wrong.jpg' };
+  const POP_IMG = { right: 'correct.jpg?v=2', wrong: 'wrong.jpg?v=1' };   // bump ?v= when a picture is replaced
   try { for (const src of Object.values(POP_IMG)) (new Image()).src = src } catch(e){}   // load early so they appear instantly
   let popKey = '', popT = null;
   function hidePop(){ clearTimeout(popT); const e = $('#wrongpop'); if (e) e.remove() }

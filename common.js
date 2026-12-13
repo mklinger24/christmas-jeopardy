@@ -26,7 +26,7 @@ const fmt = n => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString();
 
 // snow
 (() => { const box = $('#snow'); let h = '';
-  for (let i = 0; i < 36; i++) h += `<i style="left:${Math.random()*100}%;animation-duration:${9+Math.random()*12}s;animation-delay:-${Math.random()*20}s;opacity:${.2+Math.random()*.5};transform:scale(${.5+Math.random()})"></i>`;
+  for (let i = 0; i < 36; i++) { const z = Math.round(14 + Math.random()*16); h += `<i style="left:${Math.random()*100}%;width:${z}px;height:${z}px;animation-duration:${10+Math.random()*12}s;animation-delay:-${Math.random()*22}s;opacity:${.45+Math.random()*.45}"></i>` }
   box.innerHTML = h; })();
 
 // answer checking
