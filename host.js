@@ -31,7 +31,11 @@ function startHost(){
     opts.sort(() => Math.random() - .5); return opts.slice(0, rd.bonus || 0) }
 
   function commit(){ save(); render(); broadcast() }
-  function startRound(r){ S.round = r; S.bonus = pickBonus(r); S.phase = 'board'; S.last = {}; commit() }
+  function startRound(r){
+    // keep each round's hidden bonus tiles, so switching back and forth doesn't move them
+    S.bonusBy = S.bonusBy || {}; if (!S.bonusBy[r]) S.bonusBy[r] = pickBonus(r);
+    clearTimeout(autoT); S.round = r; S.bonus = S.bonusBy[r]; S.cur = null; S.answers = {}; S.marks = {}; S.back = null;
+    S.phase = 'board'; S.last = {}; showSB = false; commit() }
   function openClue(c, i){ S.cur = { r: S.round, c, i }; S.answers = {}; S.marks = {}; S.phase = 'clue'; S.endsAt = Date.now() + S.settings.secs*1000; commit() }
   // time's up (or host locks): answers freeze, but nothing is shown until the host reveals
   function closeAnswers(){
@@ -119,6 +123,9 @@ function startHost(){
     $('#htitle').textContent = G.title || 'Christmas Jeopardy';
     $('#hround').textContent = isPractice() ? 'Practice question' : (S.phase === 'lobby' || S.phase === 'welcome') ? '' : isFinal() ? 'Final round' : R().name;
     $('#sbbtn').textContent = showSB ? 'Back to the game' : 'Scoreboard';
+    const rb = $('#rndbtn'), inR2 = S.round >= 1 && !['lobby', 'welcome'].includes(S.phase);
+    rb.style.display = G.rounds.length > 1 && !isFinal() ? '' : 'none';
+    rb.textContent = inR2 ? 'Back to Round 1' : 'Go to Round 2';
     const st = $('#stage'), ph = S.phase;
     if (showSB) st.innerHTML = scoreboardHTML();
     else if (ph === 'lobby') st.innerHTML = lobbyHTML();
@@ -261,6 +268,11 @@ function startHost(){
     else if (a === 'mark'){ const p = b.dataset.p; S.marks[p] = !S.marks[p]; commit() }
     else if (a === 'score') scoreClue();
     else if (a === 'next') startRound(S.round + 1);
+    else if (a === 'round'){
+      const to = S.round >= 1 && !['lobby', 'welcome'].includes(S.phase) ? 0 : 1;
+      const open = ['clue', 'locked', 'reveal'].includes(S.phase) && !isPractice();
+      if (open && !confirm('A clue is still open. Leave it without scoring and go to ' + G.rounds[to].name + '?')) return;
+      startRound(to) }
     else if (a === 'final'){ S.phase = 'final-wager'; S.wagers = {}; S.answers = {}; S.marks = {}; S.last = {}; commit() }
     else if (a === 'finalclue'){ S.phase = 'final-clue'; S.endsAt = Date.now() + 60000; S.answers = {}; commit() }
     else if (a === 'scorefinal') scoreFinal();
