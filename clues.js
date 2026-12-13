@@ -3,6 +3,7 @@
    Each clue: q = the clue shown, a = the answer shown at reveal, alt = other accepted answers. */
 const DEFAULT_GAME = {
   title: "Christmas Jeopardy",
+  version: 2,   // bump when these defaults change, so the host screen picks them up
   practice: { cat: "Practice Question", q: "This reindeer with a glowing red nose guided Santa's sleigh one foggy Christmas Eve", a: "Rudolph", alt: ["rudolf", "rudolph the red nosed reindeer"] },
   rounds: [
     { name: "Round 1", values: [100,200,300,400,500], bonus: 1, cats: [
@@ -78,12 +79,12 @@ const DEFAULT_GAME = {
         { q: "\"Joyeux Noël\" means Merry Christmas in this language", a: "French", alt: [] },
         { q: "Mexico's nine nights of reenacting Mary and Joseph's search for lodging", a: "Las Posadas", alt: ["posadas","posada"] }
       ]},
-      { name: "Eats & Treats", clues: [
-        { q: "This striped candy is shaped like a shepherd's crook", a: "A candy cane", alt: ["candy cane","candy canes"] },
-        { q: "Creamy holiday drink of milk, sugar and eggs", a: "Eggnog", alt: ["egg nog"] },
-        { q: "This British dessert is set on fire at the table — and despite its other name, has no plums", a: "Christmas pudding", alt: ["plum pudding","figgy pudding","pudding"] },
-        { q: "Powdered-sugar-dusted German fruit bread famous in Dresden", a: "Stollen", alt: [] },
-        { q: "A French bûche de Noël is a cake shaped like this", a: "A log", alt: ["log","yule log"] }
+      { name: "Picture This", clues: [   // img = picture shown with the clue (files are in the pics folder)
+        { img: "pics/wet_bandits.jpg", q: "Home Alone: What do these two burglars call themselves?", a: "The Wet Bandits (Harry & Marv)", alt: ["the wet bandits","wet bandits","sticky bandits","harry and marv"] },
+        { img: "pics/bedford_falls.jpg", q: "What holiday classic takes place in this town?", a: "It's a Wonderful Life", alt: ["its a wonderful life","wonderful life"] },
+        { img: "pics/scott_calvin.jpg", q: "The Santa Clause: What is this character's real name?", a: "Scott Calvin", alt: ["scott"] },
+        { img: "pics/duncans.jpg", q: "Home Alone 2: What is the name of this toy store, where Kevin goes shopping and Harry and Marv plan to rob?", a: "Duncan's Toy Chest", alt: ["duncans toy chest","duncan toy chest","duncans toys","duncans"] },
+        { img: "pics/todd_margo.jpg", q: "Christmas Vacation: What are these two neighbors' first names?", a: "Todd and Margo", alt: ["todd & margo","margo and todd","todd margo"] }
       ]},
       { name: "Christmas Movies, Too", clues: [
         { q: "This green grump lives on Mount Crumpit, just north of Whoville", a: "The Grinch", alt: ["grinch"] },

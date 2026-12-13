@@ -81,7 +81,7 @@ function startPlayer(){
         ${l != null ? `<div class="big ${l > 0 ? 'ok' : l < 0 ? 'no' : ''}">${l > 0 ? '+' : ''}${fmt(l)}</div><p class="stat">on the last clue</p>` : '<p class="stat">The next clue will pop up here.</p>'}` }
     else if (ph === 'clue' || ph === 'final-clue'){
       main.innerHTML = `<p class="lab">${esc(c.cat)}${c.val ? ' · $' + c.val : ''} <span class="ptime" id="pt"></span></p>${c.bonus ? '<div class="bonus" style="align-self:flex-start">Christmas Bonus · double points</div>' : ''}
-        <div class="pq">${esc(c.q)}</div>
+        ${c.img ? `<img class="pimg" src="${esc(c.img)}" alt="Picture clue">` : ''}<div class="pq">${esc(c.q)}</div>
         <form id="af" style="display:flex;flex-direction:column;gap:12px"><input id="ai" maxlength="80" placeholder="Your answer" autocomplete="off" autocorrect="off" value="${esc(v.mine || '')}">
         <button class="pri" type="submit">Lock it in</button></form><p class="stat" id="as"></p>`;
       $('#af').addEventListener('submit', e => { e.preventDefault(); const t = $('#ai').value.trim(); if (!t) return;
@@ -90,7 +90,7 @@ function startPlayer(){
     else if (ph === 'locked' || ph === 'final-locked'){
       main.innerHTML = `<p class="lab">${esc(c.cat)}</p><div class="big">Answers locked</div>
         <p class="stat">Eyes on the TV — the host will reveal the answer.</p>
-        <div class="pq">${esc(c.q)}</div><p class="stat">${v.mine != null ? 'Your answer: ' + esc(v.mine) : "You didn't answer this one."}</p>` }
+        ${c.img ? `<img class="pimg" src="${esc(c.img)}" alt="Picture clue">` : ''}<div class="pq">${esc(c.q)}</div><p class="stat">${v.mine != null ? 'Your answer: ' + esc(v.mine) : "You didn't answer this one."}</p>` }
     else if (ph === 'reveal' || ph === 'final-reveal'){
       const fin = ph === 'final-reveal';
       const verdict = v.mine == null ? '<div class="big">No answer</div>' : v.ok ? `<div class="big ok">Correct!</div>` : `<div class="big no">Not this time</div>`;

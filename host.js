@@ -1,7 +1,8 @@
 /* ============================== HOST ============================== */
 function startHost(){
   $('#host').style.display = 'flex';
-  let G = ls.get('xj-clues', null) || DEFAULT_GAME;
+  // saved clue edits are used only if they were made from the current set of default clues
+  let G = (() => { const g = ls.get('xj-clues', null); return g && g.version === DEFAULT_GAME.version ? g : DEFAULT_GAME })();
   const fresh = () => ({ code: rid(4), players: {}, round: 0, used: {}, bonus: [], phase: 'lobby', back: null, cur: null,
     answers: {}, marks: {}, wagers: {}, endsAt: 0, last: {}, settings: { secs: 30, penalty: false } });
   let S = ls.get('xj-host', null) || fresh();
@@ -101,7 +102,7 @@ function startHost(){
   function view(pid){
     const p = S.players[pid], rk = ranked();
     const v = { t: 'state', phase: S.phase, name: p.name, score: p.score, rank: rk.findIndex(x => x.pid === pid) + 1, count: rk.length, last: S.last[pid] ?? null };
-    if (S.phase === 'clue' || S.phase === 'locked' || S.phase === 'reveal'){ const c = curClue(); v.clue = { key: curKey(), cat: curCat(), val: curValue(), q: c.q, bonus: isBonus(), practice: isPractice() } }
+    if (S.phase === 'clue' || S.phase === 'locked' || S.phase === 'reveal'){ const c = curClue(); v.clue = { key: curKey(), cat: curCat(), val: curValue(), q: c.q, img: c.img || '', bonus: isBonus(), practice: isPractice() } }
     if (isFinal()){ v.clue = { key: 'final', cat: G.final.cat, val: 0, q: S.phase === 'final-wager' ? '' : G.final.q }; v.wager = S.wagers[pid] ?? null; v.max = maxWager(p) }
     if (S.phase === 'clue' || S.phase === 'final-clue'){ v.left = Math.max(0, S.endsAt - Date.now()); v.mine = S.answers[pid] ?? null }
     if (S.phase === 'locked' || S.phase === 'final-locked') v.mine = S.answers[pid] ?? null;
@@ -157,6 +158,7 @@ function startHost(){
       <p class="hi">Ho ho ho! Your hosts are ready, so grab your phone, get comfy, and let's find out who knows Christmas best.</p>
       <ul class="rules">${rules}</ul>
       <div class="row" style="justify-content:flex-start"><button class="gold" data-act="practice">Try a practice question</button>${started ? `<button class="pri" data-act="resume">Back to the game</button>` : `<button class="pri" data-act="start">Start the game</button>`}<button data-act="tolobby">Join screen</button></div></div></div>` }
+  function picHTML(c, small){ return c && c.img ? `<img class="qimg${small ? ' small' : ''}" src="${esc(c.img)}" alt="Picture clue">` : '' }
   function metaHTML(){
     if (isFinal()) return `<span>Final · ${esc(G.final.cat)}</span>`;
     if (isPractice()) return `<span>${esc(PR().cat)}</span><span>Just for practice · no points</span>`;
@@ -164,7 +166,7 @@ function startHost(){
   function lockedHTML(){
     const fin = S.phase === 'final-locked', n = Object.keys(S.answers).length, tot = Object.keys(S.players).length;
     return `<div class="cs"><div class="meta">${metaHTML()}</div>
-      <div class="q">${esc(curClue().q)}</div>
+      ${picHTML(curClue())}<div class="q${curClue().img ? ' withimg' : ''}">${esc(curClue().q)}</div>
       <div class="lockmsg">Answers are locked in!</div>
       <div style="color:var(--mut)">${n} of ${tot} answered</div>${whoHTML()}
       <div class="row"><button class="pri" data-act="reveal">Reveal the answer</button>${fin ? '' : `<button data-act="skip">${isPractice() ? 'End practice' : 'Skip clue'}</button>`}</div></div>` }
@@ -197,7 +199,7 @@ function startHost(){
   function clueHTML(){
     const fin = S.phase === 'final-clue', c = curClue(); const n = Object.keys(S.answers).length, tot = Object.keys(S.players).length;
     return `<div class="cs"><div class="meta">${metaHTML()}</div>${!fin && isBonus() ? '<div class="bonus">Christmas Bonus · double points</div>' : ''}
-      <div class="q">${esc(c.q)}</div><div class="timer"><i id="tbar"></i></div>
+      ${picHTML(c)}<div class="q${c.img ? ' withimg' : ''}">${esc(c.q)}</div><div class="timer"><i id="tbar"></i></div>
       <div style="color:var(--mut)">${n} of ${tot} answered · <span id="tleft"></span></div>${whoHTML()}
       <div class="row"><button class="gold" data-act="close">Lock answers now</button><button data-act="more">+15 seconds</button>${fin ? '' : `<button data-act="skip">${isPractice() ? 'End practice' : 'Skip clue'}</button>`}</div></div>` }
   function revealHTML(){
@@ -211,7 +213,7 @@ function startHost(){
       : isPractice() ? '<button class="pri" data-act="practicedone">Done practicing · back to join screen</button>'
       : '<button class="pri" data-act="score">Award points &amp; back to board</button><button data-act="skip">Skip without scoring</button>';
     return `<div class="cs"><div class="meta">${metaHTML()}</div>
-      <div class="q small">${esc(c.q)}</div><div class="ans">${esc(c.a)}</div>
+      ${picHTML(c, true)}<div class="q small">${esc(c.q)}</div><div class="ans">${esc(c.a)}</div>
       <div style="color:var(--mut);font-size:15px">${isPractice() ? 'Practice only · nobody gets points. ' : 'Right answers get the points, wrong answers get 0. '}Tap ✓ / ✗ to fix any marking first.</div>
       <div class="resp">${rows || '<p style="color:var(--mut)">No players yet.</p>'}</div>
       <div class="row">${btns}</div></div>` }

@@ -9,3 +9,4 @@ Live at https://mklinger24.github.io/christmas-jeopardy/
 - `common.js` – shared helpers, answer matching, connection relay settings
 - `styles.css` – look and layout
 - `hosts.jpg` – photo on the welcome screen
+- `pics/` – pictures for the Picture This category (set with `img:` in clues.js)
