@@ -103,9 +103,10 @@ function startHost(){
       const p = S.players[pid]; let w = Math.round(Number(d.amount) || 0);
       S.wagers[pid] = Math.max(0, Math.min(w, maxWager(p))); save(); render(); sendTo(pid) }
   }
+  // rank: tied players share a place, same as the TV scoreboard
   function view(pid){
     const p = S.players[pid], rk = ranked();
-    const v = { t: 'state', phase: S.phase, name: p.name, score: p.score, rank: rk.findIndex(x => x.pid === pid) + 1, count: rk.length, last: S.last[pid] ?? null };
+    const v = { t: 'state', phase: S.phase, name: p.name, score: p.score, rank: 1 + rk.filter(x => x.score > p.score).length, count: rk.length, last: S.last[pid] ?? null };
     if (S.phase === 'clue' || S.phase === 'locked' || S.phase === 'reveal'){ const c = curClue(); v.clue = { key: curKey(), cat: curCat(), val: curValue(), q: c.q, img: c.img || '', bonus: isBonus(), practice: isPractice() } }
     if (isFinal()){ v.clue = { key: 'final', cat: G.final.cat, val: 0, q: S.phase === 'final-wager' ? '' : G.final.q }; v.wager = S.wagers[pid] ?? null; v.max = maxWager(p) }
     if (S.phase === 'clue' || S.phase === 'final-clue'){ v.left = Math.max(0, S.endsAt - Date.now()); v.mine = S.answers[pid] ?? null }
