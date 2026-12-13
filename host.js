@@ -182,7 +182,8 @@ function startHost(){
   function drawQR(){ const el = $('#qr'); if (!el || typeof QRCode === 'undefined') return; el.innerHTML = '';
     new QRCode(el, { text: joinURL(), width: 512, height: 512, colorDark: '#0b3b2e', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }) }
   function boardHTML(){
-    const rd = R(); let h = rd.cats.map(c => `<div class="cat">${esc(c.name)}</div>`).join('');
+    const rd = R(), lights = `<span class="lights" aria-hidden="true">${'<b></b>'.repeat(7)}</span>`;
+    let h = rd.cats.map(c => `<div class="cat">${lights}<span>${esc(c.name)}</span></div>`).join('');
     for (let i = 0; i < 5; i++) rd.cats.forEach((c, ci) => {
       const used = S.used[key(S.round, ci, i)];
       h += `<button class="tile${used ? ' used' : ''}" data-act="tile" data-c="${ci}" data-i="${i}" aria-label="${esc(c.name)} for ${rd.values[i]}">${used ? '' : '$' + rd.values[i]}</button>` });
